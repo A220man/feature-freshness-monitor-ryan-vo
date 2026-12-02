@@ -228,8 +228,17 @@ def create_router(
     ):
         require_role(principal, {"viewer", "operator", "admin"})
         try:
-            ws = datetime.fromisoformat(window_start.replace("Z", "+00:00"))
-            we = datetime.fromisoformat(window_end.replace("Z", "+00:00"))
+            # Normalize timezone format to avoid URL + being decoded as space by parse_qs
+            # Convert Z or +00:00/-00:00 to Z suffix for safe query parameter transmission
+            def _parse_ts(raw: str) -> datetime:
+                normalized = raw.replace("Z", "+00:00")
+                if "+00:00" in normalized or "-00:00" in normalized:
+                    # Strip trailing +HH:MM or -HH:MM (6 chars) and use Z
+                    base = normalized[:-6]
+                    normalized = base + "Z"
+                return datetime.fromisoformat(normalized)
+            ws = _parse_ts(window_start)
+            we = _parse_ts(window_end)
         except ValueError as e:
             raise HTTPException(422, f"Invalid timestamp format: {e}") from e
         # Get policy for expected partitions
@@ -249,11 +258,13 @@ def create_router(
             for r in timeline_rows
         ]
         report = invoke_domain(compute_sla_compliance, timeline_events, ws, we, expected_partitions)
-        # Convert to serializable format
+        # Convert to serializable format (use Z suffix for ISO 8601 compliance)
+        ws = report.window_start.isoformat().replace("+00:00", "Z")
+        we = report.window_end.isoformat().replace("+00:00", "Z")
         return {
             "feature_set": report.feature_set,
-            "window_start": report.window_start.isoformat(),
-            "window_end": report.window_end.isoformat(),
+            "window_start": ws,
+            "window_end": we,
             "overall_compliance_ratio": report.overall_compliance_ratio,
             "partitions": [
                 {
