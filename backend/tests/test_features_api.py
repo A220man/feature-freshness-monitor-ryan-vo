@@ -259,9 +259,10 @@ class FeatureApiTests(unittest.TestCase):
         self.policy()
         # Create some incidents by evaluating with no materializations
         self.client.post("/api/features/risk/evaluate", headers=self.operator)
-        # Window covering the incident
-        window_start = (BASE - timedelta(minutes=5)).isoformat()
-        window_end = (BASE + timedelta(minutes=5)).isoformat()
+        # Window covering the incident (using Z suffix to avoid URL + being decoded as space)
+        from datetime import timedelta
+        window_start = (BASE - timedelta(minutes=5)).isoformat().replace("+00:00", "Z")
+        window_end = (BASE + timedelta(minutes=5)).isoformat().replace("+00:00", "Z")
         # Unauthenticated rejected
         self.assertEqual(self.client.get(f"/api/features/risk/sla?window_start={window_start}&window_end={window_end}").status_code, 401)
         # Viewer can access
@@ -269,8 +270,8 @@ class FeatureApiTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data["feature_set"], "risk")
-        self.assertEqual(data["window_start"], window_start.replace("+00:00", "Z") if "+00:00" in window_start else window_start + "Z")
-        self.assertEqual(data["window_end"], window_end.replace("+00:00", "Z") if "+00:00" in window_end else window_end + "Z")
+        self.assertEqual(data["window_start"], window_start)
+        self.assertEqual(data["window_end"], window_end)
         self.assertIn("overall_compliance_ratio", data)
         self.assertIn("partitions", data)
         self.assertEqual(len(data["partitions"]), 2)
