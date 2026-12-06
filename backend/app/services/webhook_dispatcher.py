@@ -57,10 +57,10 @@ def validate_webhook_url(target_url: str) -> str:
         # ipaddress.ip_address failed (e.g., hostname); try to resolve it
         try:
             resolved = socket.gethostbyname(host)
-            _check_ip_global(resolved)
-        except (ValueError, socket.gaierror):
+        except socket.gaierror:
             # Can't resolve - allow it; runtime sender will check
-            pass
+            return cleaned
+        _check_ip_global(resolved)
     return cleaned
 
 
