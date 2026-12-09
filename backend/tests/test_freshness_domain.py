@@ -176,3 +176,31 @@ class FreshnessDomainTests(unittest.TestCase):
             compute_sla_compliance([], window_end, window_start, ("us",))
         with self.assertRaisesRegex(ValueError, "positive duration"):
             compute_sla_compliance([], BASE, BASE, ("us",))
+
+    def test_sla_compliance_incident_with_small_breach(self):
+        """Test that an incident opened and resolved after a short delay yields small breach and near-100% compliance."""
+        from app.domain.freshness import IncidentTransition, compute_sla_compliance
+        policy = FreshnessPolicy("risk", ("us", "eu"), 60, 10)
+        window_start = BASE
+        window_end = BASE + timedelta(hours=1)
+        # inc-1 opened 10 minutes after window start, resolved 10 minutes after that
+        transitions = [
+            IncidentTransition("inc-1", "opened", BASE + timedelta(minutes=10), "risk", "us", "stale"),
+            IncidentTransition("inc-1", "resolved", BASE + timedelta(minutes=20), "risk", "us", "stale"),
+        ]
+        report = compute_sla_compliance(transitions, window_start, window_end, ("us", "eu"))
+        self.assertEqual(report.feature_set, "risk")
+        self.assertEqual(report.window_start, window_start)
+        self.assertEqual(report.window_end, window_end)
+        # us: 10 min breach = 600s out of 3600s = ~83.33% compliance
+        us = next(p for p in report.partitions if p.partition == "us")
+        self.assertAlmostEqual(us.total_breach_seconds, 600.0, places=1)
+        self.assertAlmostEqual(us.compliance_ratio, 1.0 - 600.0/3600.0, places=3)
+        self.assertEqual(us.incident_count, 1)
+        # eu: no incidents = 100% compliance
+        eu = next(p for p in report.partitions if p.partition == "eu")
+        self.assertEqual(eu.total_breach_seconds, 0.0)
+        self.assertAlmostEqual(eu.compliance_ratio, 1.0, places=3)
+        self.assertEqual(eu.incident_count, 0)
+        # Overall compliance = average of ~83.33% and 100%
+        self.assertAlmostEqual(report.overall_compliance_ratio, (1.0 - 600.0/3600.0 + 1.0) / 2, places=3)
