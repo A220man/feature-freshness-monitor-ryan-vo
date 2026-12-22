@@ -1,34 +1,12 @@
 # Changelog
 
-## 1.16.0 — work-in-progress checkpoint
-
-Partial code published for continued development. Known issues: STATUS.md.
-
-## 1.15.0 — work-in-progress checkpoint
-
-Partial code published for continued development. Known issues: STATUS.md.
-
-## 1.14.0 — work-in-progress checkpoint
-
-Partial code published for continued development. Known issues: STATUS.md.
-
-## 1.13.0 — work-in-progress checkpoint
-
-Partial code published for continued development. Known issues: STATUS.md.
-
-## 1.12.0 — work-in-progress checkpoint
-
-### Fixed
-- SLA compliance endpoint: handle timezone format `Z` suffix in query parameters instead of `+00:00` (which gets URL-decoded as space by `parse_qs`). Updated API normalization and test to use `Z` suffix.
-
-
+## 1.17.0 — work-in-progress checkpoint
 
 Partial code published for continued development. Known issues: STATUS.md.
 
 ## 1.11.0 — work-in-progress checkpoint
 
-Partial code published for continued development. Known issues:
-- SSRF validation gap in `validate_webhook_url`: domain hostnames bypassed the IP global address check because `ipaddress.ip_address()` raises ValueError on hostnames, and the error was silently swallowed. [FIXED]
+Partial code published for continued development. Known issues: STATUS.md.
 
 ## 1.10.0 — work-in-progress checkpoint
 
