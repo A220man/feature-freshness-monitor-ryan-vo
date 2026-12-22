@@ -55,12 +55,19 @@ def validate_webhook_url(target_url: str) -> str:
         if "non-global" in str(err):
             raise
         # ipaddress.ip_address failed (e.g., hostname); try to resolve it
+        # Use getaddrinfo to support both IPv4 and IPv6, and check all resolved addresses
         try:
-            resolved = socket.gethostbyname(host)
+            infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
         except socket.gaierror:
             # Can't resolve - allow it; runtime sender will check
             return cleaned
-        _check_ip_global(resolved)
+        for info in infos:
+            resolved = info[4][0]
+            try:
+                _check_ip_global(resolved)
+            except ValueError:
+                # At least one resolved address is non-global; reject the URL
+                raise ValueError("webhook URL must not target non-global IP addresses")
     return cleaned
 
 
