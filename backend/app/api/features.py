@@ -227,9 +227,18 @@ def create_router(
         principal: Principal = Depends(authenticate),
     ):
         require_role(principal, {"viewer", "operator", "admin"})
+        def _parse_ts(raw: str) -> datetime:
+            """Parse ISO 8601 timestamp, handling + decoded as space by query parsers."""
+            normalized = raw.replace(" ", "+").replace("Z", "+00:00")
+            if "+00:00" in normalized or "-00:00" in normalized:
+                # Strip trailing +HH:MM or -HH:MM (6 chars) and use Z
+                base = normalized[:-6]
+                normalized = base + "Z"
+            return datetime.fromisoformat(normalized)
+
         try:
-            ws = datetime.fromisoformat(window_start.replace("Z", "+00:00"))
-            we = datetime.fromisoformat(window_end.replace("Z", "+00:00"))
+            ws = _parse_ts(window_start)
+            we = _parse_ts(window_end)
         except ValueError as e:
             raise HTTPException(422, f"Invalid timestamp format: {e}") from e
         # Get policy for expected partitions
@@ -252,8 +261,8 @@ def create_router(
         # Convert to serializable format
         return {
             "feature_set": report.feature_set,
-            "window_start": report.window_start.isoformat(),
-            "window_end": report.window_end.isoformat(),
+            "window_start": report.window_start.isoformat().replace('+00:00', 'Z'),
+            "window_end": report.window_end.isoformat().replace('+00:00', 'Z'),
             "overall_compliance_ratio": report.overall_compliance_ratio,
             "partitions": [
                 {
